@@ -122,3 +122,163 @@ int main(int argc, char * argv[])
 可以看到，上面`inscount0.cpp`这个pintool插桩的对象就是所有指令。pintool在编写中将比较多的使用回调函数的机制，譬如在每条指令之前回调`Instruction`函数。而在`Instruction`函数的内部又使用`INS_InsertCall`注册了一个函数`docount`，意为在指令执行之前插入一个对`docount`函数的调用。注意`INS_InsertCall`是一个变参函数，前3个参数分别为指令，插入的时机（`这里IPOINT_BEFORE`表示之前）以及函数指针（转为`AFUNPTR`类型），在之后就可以指定传给函数的参数，并以`IARG_END`结尾，这里没有指定参数，直接调用。而`docount`的作用即是将一个全局变量加1，以达到统计执行指令条数的目的。
 
 故此处插桩的分析代码即是将指令数加1。
+
+---
+
+### 指令(Instruction)级别的插桩
+我们可以在`inscount0`的基础上，慢慢扩展出更加复杂的插桩分析程序
+
+---
+
+### 最简单的情况是直接针对所有指令插桩，INS模块中提供了很多API来判断当前指令的类型
+```
+INS_IsMemoryRead (INS ins)           # Returns: true if this instruction reads memory
+INS_IsMemoryWrite (INS ins)          # Returns: true if this instruction writes memory
+INS_IsLea (INS ins)                  # Returns: TRUE if the instruction is Lea.
+INS_IsNop (INS ins)                  # Returns: TRUE if the instruction is a nop.
+INS_IsBranch (INS ins)               # Returns: true if the ins is a branch instruction.
+INS_IsDirectBranch (INS ins)         # Returns: true if the target address is an offset from the instruction pointer or is an immediate.
+INS_IsDirectCall (INS ins)           # Returns: true if the target address is an offset from the instruction pointer or is an immediate.
+INS_IsDirectBranchOrCall (INS ins)   # Returns: true if the target address is an offset from the instruction pointer or is an immediate.
+INS_IsBranchOrCall (INS ins)         # Returns: true if ins is a Branch or Call instruction, includes both direct and indirect instruction types
+INS_IsCall (INS ins)                 # Returns: true if ins is a Call instruction
+INS_IsRet (INS ins)                  # Returns: true if ins is a Return instruction
+...
+```
+[lea](http://blog.sina.com.cn/s/blog_4c4d6e7401016kdk.html)<br>
+[nop](https://zh.wikipedia.org/wiki/NOP)<br>
+[branch](https://en.wikipedia.org/wiki/Branch_(computer_science))<br>
+一般看到API的名字就可以明白其作用了，如果有不明白则可以去查API的手册，或者还有种更加直接、具体的方法
+```
+if (INS_Opcode(ins) == XED_ICLASS_MOV &&
+    INS_IsMemoryRead(ins) &&
+    INS_OperandIsReg(ins, 0) &&
+    INS_OperandIsMemory(ins, 1))
+```
+上面的代码来自`safecopy.cpp`，直接通过Opcode来识别`mov`指令，并且是一条内存读指令，并且指令的第一个操作数是寄存器，并且指令的第二个操作数是内存。通过组合这些API就可以非常精确地筛选出想要插桩的指令了。
+
+---
+
+### 插桩分析代码
+`inscount0`中的分析代码写的非常简略，再之后还有一个例子`itrace`
+```
+// This function is called before every instruction is executed
+// and prints the IP
+VOID printip(VOID *ip) { fprintf(trace, "%p\n", ip); }
+
+// Pin calls this function every time a new instruction is encountered
+VOID Instruction(INS ins, VOID *v)
+{
+    // Insert a call to printip before every instruction, and pass it the IP
+    INS_InsertCall(ins, IPOINT_BEFORE, (AFUNPTR)printip, IARG_INST_PTR, IARG_END);
+}
+```
+在这里传递给`printip`的是一个`IARG_INST_PTR`参数，实际对应的类型是`VOID *`，**指示了当前指令的位置**，而`printip`则是把它输出出来，所以itrace的作用即是输出所有指令的地址。
+
+实际来说[Instrumentation arguments](https://software.intel.com/sites/landingpage/pintool/docs/97438/Pin/html/group__INST__ARGS.html)中给出了很多可以传递给回调函数的参数，包括当前指令读取的有效内存地址、相关寄存器的值等等，能够对程序的运行状态有很全面的描述，便于回调函数的进一步分析。
+
+---
+
+### 程序运行状态监控&修改
+**寄存器**<br>
+想要获得当前某个寄存器的值，可以传递`...IARG_REG_VALUE, REG_RAX...`参数，实际对应的类型是`ADDRINT`，将寄存器当前的值传给回调函数。或者可以通过`INS_OperandReg`函数首先提取出指令中的寄存器操作数，然后再用`IARG_REG_VALUE`传递给回调函数。
+
+想要修改寄存器的值，可以传递`...IARG_REG_REFERENCE, REG_RAX...`这种参数，实际对应的类型是`PIN_REGISTER *`指针，指向一个表示寄存器值的union类型，在64位中，可以使用`reg->qword[0]`来访问`RAX`，`reg->dword[0]`来访问`EAX`，以达到修改寄存器值的目的。
+
+**内存**<br>
+关于内存数据的获取和写入，可以参考`safecopy`，其中使用到了`PIN_SafeCopy`函数
+```
+//=======================================================
+//  Analysis routines
+//=======================================================
+
+// Move from memory to register
+ADDRINT DoLoad(REG reg, ADDRINT * addr)
+{
+    *out << "Emulate loading from addr " << addr << " to " << REG_StringShort(reg) << endl;
+    ADDRINT value;
+    PIN_SafeCopy(&value, addr, sizeof(ADDRINT));
+    return value;
+}
+
+//=======================================================
+// Instrumentation routines
+//=======================================================
+
+VOID EmulateLoad(INS ins, VOID* v)
+{
+    // Find the instructions that move a value from memory to a register
+    if (INS_Opcode(ins) == XED_ICLASS_MOV &&
+        INS_IsMemoryRead(ins) &&
+        INS_OperandIsReg(ins, 0) &&
+        INS_OperandIsMemory(ins, 1))
+    {
+        // op0 <- *op1
+        INS_InsertCall(ins,
+                       IPOINT_BEFORE,
+                       AFUNPTR(DoLoad),
+                       IARG_UINT32,
+                       REG(INS_OperandReg(ins, 0)),
+                       IARG_MEMORYREAD_EA,
+                       IARG_RETURN_REGS,
+                       INS_OperandReg(ins, 0),
+                       IARG_END);
+
+        // Delete the instruction
+        INS_Delete(ins);
+    }
+}
+```
+`safecopy`实际模拟了`mov`指令内存读的过程，将寄存器和指令操作的内存地址传递给分析函数`DoLoad`，并在最后用`IARG_RETURN_REGS`指定将分析函数的返回值写入到指令的操作寄存器中，实际指令的语义没有改变。
+
+而在`DoLoad`函数中，实际调用了`PIN_SafeCopy(&value, addr, sizeof(ADDRINT))`;将对应地址的内容模拟装载并返回。由此就可以看出在程序实际运行时pintool和原始程序位于同一地址空间，因而`PIN_SafeCopy`既可以从内存中读取数据，亦可以写入数据。
+
+---
+
+### 更粗粒度的插桩
+有时我们并不需要在指令集的插桩，pin也可以实现基于Basic Block，Routine或Image的插桩函数，以例子中的`malloctrace`来说
+```
+...
+VOID Image(IMG img, VOID *v)
+{
+    // Instrument the malloc() and free() functions.  Print the input argument
+    // of each malloc() or free(), and the return value of malloc().
+    //
+    //  Find the malloc() function.
+    RTN mallocRtn = RTN_FindByName(img, MALLOC);
+    if (RTN_Valid(mallocRtn))
+    {
+        RTN_Open(mallocRtn);
+
+        // Instrument malloc() to print the input argument value and the return value.
+        RTN_InsertCall(mallocRtn, IPOINT_BEFORE, (AFUNPTR)Arg1Before,
+                       IARG_ADDRINT, MALLOC,
+                       IARG_FUNCARG_ENTRYPOINT_VALUE, 0,
+                       IARG_END);
+        RTN_InsertCall(mallocRtn, IPOINT_AFTER, (AFUNPTR)MallocAfter,
+                       IARG_FUNCRET_EXITPOINT_VALUE, IARG_END);
+
+        RTN_Close(mallocRtn);
+    }
+
+    // Find the free() function.
+    RTN freeRtn = RTN_FindByName(img, FREE);
+    if (RTN_Valid(freeRtn))
+    {
+        RTN_Open(freeRtn);
+        // Instrument free() to print the input argument value.
+        RTN_InsertCall(freeRtn, IPOINT_BEFORE, (AFUNPTR)Arg1Before,
+                       IARG_ADDRINT, FREE,
+                       IARG_FUNCARG_ENTRYPOINT_VALUE, 0,
+                       IARG_END);
+        RTN_Close(freeRtn);
+    }
+}
+...
+```
+使用`IMG_AddInstrumentFunction`来注册一个在Image载入时插桩的函数，随后在`Image`里面使用`RTN_FindByName`来找到模块里的malloc和free两个符号，注意在pintool开头除了`PIN_Init`之外还要用`PIN_InitSymbols`来初始化symbol manager。在找到相应的函数之后，可以使用`RTN_InsertCall`来插入分析代码`Arg1Before`，并将此时函数的参数传递给分析函数。最后这个pintool完成的作用就是追踪malloc/free的调用，并输出它们的参数与返回值。
+
+---
+
+### 小结
+使用Pin工具需要首先理解二进制程序插桩的过程和整体思路，之后编写pintool就是套用例子就可以了，如果有需要的功能可以直接查手册或者自己去尝试。Pin还有很多功能没有研究，之后可能还会进一步了解一下。
