@@ -147,3 +147,8 @@ Pin tool开发者在设计他们自己的锁时不应该破坏这个锁层次结
 * 如果Pintool从一个分析函数中调用Pin API，如果在调用API时发生了下面情况，它需要获得并占有一个锁L：
   * 锁L不是从任何Pin回调中请求的。这避免了违背这个层次结构。
   * 被调用的Pin API不会导致程序代码被执行(e.g. [PIN_CallApplicationFunction()](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__PIN__CONTROL.html#g5280354edd95efc19a837617ff63ba51))。这避免了违背这个层次结构。
+
+# Examples
+为了阐明如何编写Pintools，我们提供了一些简单的例子。
+
+在手册上的所有例子可以在`source/tools/ManualExamples`目录下找到。
