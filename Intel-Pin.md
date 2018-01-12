@@ -145,9 +145,10 @@ INS_IsCall (INS ins)                 # Returns: true if ins is a Call instructio
 INS_IsRet (INS ins)                  # Returns: true if ins is a Return instruction
 ...
 ```
-[lea](http://blog.sina.com.cn/s/blog_4c4d6e7401016kdk.html)<br>
-[nop](https://zh.wikipedia.org/wiki/NOP)<br>
-[branch](https://en.wikipedia.org/wiki/Branch_(computer_science))<br>
+**汇编指令**<br>
+* [lea](http://blog.sina.com.cn/s/blog_4c4d6e7401016kdk.html)<br>
+* [nop](https://zh.wikipedia.org/wiki/NOP)<br>
+* [branch](https://en.wikipedia.org/wiki/Branch_(computer_science))<br>
 一般看到API的名字就可以明白其作用了，如果有不明白则可以去查API的手册，或者还有种更加直接、具体的方法
 ```
 if (INS_Opcode(ins) == XED_ICLASS_MOV &&
