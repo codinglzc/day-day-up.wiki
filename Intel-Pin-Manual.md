@@ -61,4 +61,12 @@ Pin和Pintool从第一条指令开始控制程序。对于与共享库一起编�
 .L4:
         addl    $1, -4(%ebp)
 ```
-在经典的基本块中，每一个`addl`指令会成为一个单指令基本块。但是当不同的`switch cases`被执行时，Pin会产生不同的BBLs(当分支进入`.L7 case`时，BBL包含以上所有的四个指令；当分支进入`.L6 case`时，BBL包含后三个指令），如此类推。这就是说Pin的BBL个数会跟用书上的定义的BBL不一样。例如，这里当代码分支到.L7时，有1个BBL，但是有四个经典的基本块被执行。
+在经典的基本块中，每一个`addl`指令会成为一个单指令基本块。但是当不同的`switch cases`被执行时，Pin会产生不同的BBLs(当分支进入`.L7 case`时，BBL包含以上所有的四个指令；当分支进入`.L6 case`时，BBL包含后三个指令如此类推)。这就是说Pin的BBL与书上定义的BBL不一样。例如，这里当代码分支到`.L7`时，Pin只会产生1个BBL，但是有四个经典的基本块被执行。
+
+Pin也会拆散其他指令为BBL，这些指令往往不被期望被拆散，比如cpuid,popf,和rep前缀的指令。因为rep前缀指令被视为隐循环，如果一个rep前缀指令不止迭代一次，在第一次迭代之后将会产生一个包含一个指令的BBL，所以这种情形会产生比你预期要多的基本块。
+
+为了方便编写Pintool，Pin还提供了指令插桩模式(_instruction instrumentation_)，让Pintool可以监视和插桩每一条指令。本质上来说这两种模式是一样的，编写Pintool时不需要在为trace的每条指令反复处理。就像在trace插桩模式下一样，特定的基本块和指令可能会被生成很多次。指令插装通过[INS_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__INS__INST__API.html#gad5fd5cdd6c1cd37e57a1264e93b0435) API call实现。
+
+有时，进行不同粒度的插桩比trace更有用。对此，Pin提供了两种模式：镜像(_image_)和例程(_routine_)插桩。这些模式是通过缓存(_caching_)插桩要求来实现的，因此需要额外的空间开销，这些模式也称作提前(_ahead-of-time_)插桩。
+
+镜像插装让Pintool在IMG第一次导入的时候对整个image进行监视和插装。Pintool的处理范围可以是镜像中的每个块(section，SEC)，块中的每个函数(routine, RTN)，函数中的每个指令（instruction, INS）。插装可以在一个函数或者一条指令开始执行之前或者结束执行之后执行。镜像插装用到了 IMG_AddInstrumentFunction API call。镜像插装依靠符号信息判断函数的边界，因此需要在PIN_Init之前调用PIN_InitSymbols。
