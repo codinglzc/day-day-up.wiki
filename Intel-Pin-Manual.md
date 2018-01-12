@@ -36,7 +36,7 @@ Pin和Pintool从第一条指令开始控制程序。对于与共享库一起编�
 
 如上所诉，Pin的插桩是JIT（实时）的。插桩发生在一段代码序列执行之前。我们把这种模式叫做跟踪插桩(_trace instrumentation_)。
 
-跟踪插桩让Pintool在可执行代码每一次执行时都能进行监视和插桩。trace通常开始于选中的分支目标并结束于一个无条件分支，包括调用(call)和返回(return)。Pin能够保证trace只在最上层有一个入口，但是可以有很多出口。如果在一个trace中发生分支，Pin从分支目标开始构造一个新的trace。Pin根据基本块(basic blocks, BBLs)分割trace。一个基本块是一个有唯一入口和出口的指令序列。基本块中的分支会开始一个新的trace也即一个新的基本块。通常为每个基本块而不是每条指令插入一个分析调用。减少分析调用的次数可以提高插装的效率。trace插装通过[TRACE_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__TRACE__BASIC__API.html#g0261da0abe384db4e2f97cd31cf986f7) API call实现。
+跟踪插桩(_trace instrumentation_)让Pintool在可执行代码每一次执行时都能进行监视和插桩。trace通常开始于选中的分支目标并结束于一个无条件分支，包括调用(call)和返回(return)。Pin能够保证trace只在最上层有一个入口，但是可以有很多出口。如果在一个trace中发生分支，Pin从分支目标开始构造一个新的trace。Pin根据基本块(basic blocks, BBLs)分割trace。一个基本块是一个有唯一入口和出口的指令序列。基本块中的分支会开始一个新的trace也即一个新的基本块。通常为每个基本块而不是每条指令插入一个分析调用。减少分析调用的次数可以提高插装的效率。trace插装通过[TRACE_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__TRACE__BASIC__API.html#g0261da0abe384db4e2f97cd31cf986f7) API call实现。
 
 注意，虽然Pin从程序执行中动态发现执行流，Pin的BBL与编译原理中的BBL定义不同。如，考虑生成下面的`switch`语句：
 ```
@@ -65,8 +65,14 @@ Pin和Pintool从第一条指令开始控制程序。对于与共享库一起编�
 
 Pin也会拆散其他指令为BBL，这些指令往往不被期望被拆散，比如cpuid,popf,和rep前缀的指令。因为rep前缀指令被视为隐循环，如果一个rep前缀指令不止迭代一次，在第一次迭代之后将会产生一个包含一个指令的BBL，所以这种情形会产生比你预期要多的基本块。
 
-为了方便编写Pintool，Pin还提供了指令插桩模式(_instruction instrumentation_)，让Pintool可以监视和插桩每一条指令。本质上来说这两种模式是一样的，编写Pintool时不需要在为trace的每条指令反复处理。就像在trace插桩模式下一样，特定的基本块和指令可能会被生成很多次。指令插装通过[INS_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__INS__INST__API.html#gad5fd5cdd6c1cd37e57a1264e93b0435) API call实现。
+为了方便编写Pintool，Pin还提供了指令插桩模式(_instruction instrumentation_)，让Pintool可以监视和插桩每一条指令。本质上来说这两种模式是一样的，编写Pintool时不需要在为trace的每条指令反复处理。就像在trace插桩模式下一样，特定的基本块和指令可能会被生成很多次。指令插装通过 [INS_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__INS__INST__API.html#gad5fd5cdd6c1cd37e57a1264e93b0435) API call实现。
 
 有时，进行不同粒度的插桩比trace更有用。对此，Pin提供了两种模式：镜像(_image_)和例程(_routine_)插桩。这些模式是通过缓存(_caching_)插桩要求来实现的，因此需要额外的空间开销，这些模式也称作提前(_ahead-of-time_)插桩。
 
-镜像插装让Pintool在IMG第一次导入的时候对整个image进行监视和插装。Pintool的处理范围可以是镜像中的每个块(section，SEC)，块中的每个函数(routine, RTN)，函数中的每个指令（instruction, INS）。插装可以在一个函数或者一条指令开始执行之前或者结束执行之后执行。镜像插装用到了 IMG_AddInstrumentFunction API call。镜像插装依靠符号信息判断函数的边界，因此需要在PIN_Init之前调用PIN_InitSymbols。
+镜像插桩(_Image instrumentation_)让Pintool在image第一次导入的时候对整个image进行监视和插桩。Pintool的处理范围可以是镜像中的每个块(_section，SEC_)，块中的每个例程(_routine, RTN_)，例程中的每个指令(_instruction, INS_)。插装可以在一个例程或者一条指令开始执行之前或者结束执行之后执行。镜像插装通过 [IMG_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__IMG__BASIC__API.html#g4867c865fcf260951b7d750aaaaa0007) API call实现。镜像插装依靠符号信息来判断例程的边界，因此需要在[PIN_Init](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__PIN__CONTROL.html#g078bed712e6822f3b42a7b4815ba5c0a)之前调用[PIN_InitSymbols](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__PIN__CONTROL.html#ga6749650a8dce7151075fcc9345f7bd9)。
+
+例程插桩(_Routine instrumentation_)让Pintool在image第一次加载的时候监视和插桩整个例程。Pintool的处理范围可以是例程里的每条指令。这里没有足够的信息把指令归并成BBLs。插桩可以在一个例程或者一条指令开始执行之前或者结束执行之后执行。例程插桩使Pintool编写更方便地在镜像插桩过程中遍历image的各个sections和routines。
+
+例程插桩通过[RTN_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__RTN__BASIC__API.html#g50b3794c06a99774ed62abec8ad3b173) API call实现。插桩在例程结束后不一定能可靠地工作，因为当最后出现调用时无法判断何时返回。
+
+注意：在镜像插桩和例程插桩中，不可能知道一个例程是否真的被执行(因为这些插桩发生在镜像被载入时)。在跟踪插桩和指令插桩中，通过识别例程开始执行的指令，可以遍历只有被执行的例程的指令。请参考Pintool _Tests/parse_executed_rtns.cpp_。
