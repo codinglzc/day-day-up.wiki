@@ -55,7 +55,7 @@ f(n,m)=max{f(n-1,m), f(n-1,m-w[n])+P(n,m)}
 for(j=1; j<=m; j=j+1) // 第一个阶段
    xn[j] = 初始值;
 
- for(i=n-1; i>=1; i=i-1)// 其他n-1个阶段
+for(i=n-1; i>=1; i=i-1)// 其他n-1个阶段
    for(j=1; j>=f(i); j=j+1)//f(i)与i有关的表达式
      xi[j]=j=max（或min）{g(xi-1[j1:j2]), ......, g(xi-1[jk:jk+1])};
 
