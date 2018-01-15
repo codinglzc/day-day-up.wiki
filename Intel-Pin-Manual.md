@@ -38,7 +38,7 @@ Pin和Pintool从第一条指令开始控制程序。对于与共享库一起编�
 跟踪插桩(_trace instrumentation_)让Pintool在可执行代码每一次执行时都能进行监视和插桩。trace通常开始于选中的分支目标并结束于一个无条件分支，包括调用(call)和返回(return)。Pin能够保证trace只在最上层有一个入口，但是可以有很多出口。如果在一个trace中发生分支，Pin从分支目标开始构造一个新的trace。Pin根据基本块(basic blocks, BBLs)分割trace。一个基本块是一个有唯一入口和出口的指令序列。基本块中的分支会开始一个新的trace也即一个新的基本块。通常为每个基本块而不是每条指令插入一个分析调用。减少分析调用的次数可以提高插装的效率。trace插装通过[TRACE_AddInstrumentFunction](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__TRACE__BASIC__API.html#g0261da0abe384db4e2f97cd31cf986f7) API call实现。
 
 注意，虽然Pin从程序执行中动态发现执行流，Pin的BBL与编译原理中的BBL定义不同。如，考虑生成下面的`switch`语句：
-```
+```c
     switch(i)
     {
         case 4: total++;
