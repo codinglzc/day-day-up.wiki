@@ -153,7 +153,7 @@ Pin tool开发者在设计他们自己的锁时不应该破坏这个锁层次结
 
 在手册上的所有例子可以在`source/tools/ManualExamples`目录下找到。
 
-|    Pintool    | 功能 |
-| ------------: | :----------------------- |
-| inscount0.cpp | 计算指令个数 |
-| itrace.cpp | 打印每条指令的地址 |
+|    Pintool    |          功能          |  源文件包含知识点  |
+| ------------: | :--------------------- | :--------------: |
+| inscount0.cpp | 计算被执行的动态指令个数 | 如何为tool添加命令行参数，请看 [KNOB: Commandline Option Handling](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__KNOB__API.html) |
+| itrace.cpp | 打印每条被执行的指令的地址(IPs) | 如何传递参数给分析函数，所有的参数类型请看 [IARG_TYPE](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__INST__ARGS.html#g7e2c955c99fa84246bb2bce1525b5681) |
