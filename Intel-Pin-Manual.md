@@ -166,3 +166,7 @@ Pin tool开发者在设计他们自己的锁时不应该破坏这个锁层次结
 | malloctrace.cpp | 获取某个函数的参数和返回值 | Using the [RTN_InsertCall()](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/group__RTN__BASIC__API.html#g006ef964b9e6e4d8e7880231e216344a) function, you can specify the arguments of interest. |
 | malloc_mt.cpp | 给多线程应用程序插桩 | [Instrumenting Threaded Applications](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/index.html#MallocMT) |
 | inscount_tls.cpp | 使用线程局部存储API | The example below demonstrates how to use **thread local storage (TLS)** APIs.
+
+### 回调函数
+[Callbacks](https://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html/index.html#CALLBACK)
+
