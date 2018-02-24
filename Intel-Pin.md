@@ -13,21 +13,21 @@ Intel Pin是Intel推出的一款二进制程序的插桩分析工具。
 
 ### Pin与Pintool
 在3.5的[Manual](http://software.intel.com/sites/landingpage/pintool/docs/97503/Pin/html)中有很多的例子，基本涵盖了各个模块的基本用法，可以首先尝试例子程序。<br>
-```
+```shell
 cd source/tools/ManualExamples
 make all TARGET=intel64
 ```
 要构建单独的例子程序，可以<br>
-```
+```shell
 cd source/tools/ManualExamples
 make obj-intel64/inscount0.so TARGET=intel64
 ```
 例如`inscount0.cpp`最终会生成`inscount0.so`这个库，这个so即成为pintool，pin的主程序可以利用这个pintool中的代码来对程序进行插桩分析，运行<br>
-```
+```shell
 ../../../pin -t obj-intel64/inscount0.so -o inscount0.log -- /bin/ls
 ```
 则可以对`/bin/ls`这个程序使用inscount0.so这个pintool进行分析，最后输出结果，pin的使用方式为<br>
-```
+```shell
 pin [OPTION] [-t <tool> [<toolargs>]] -- <command line>
 ```
 `-t`之后接pintool的so文件，之后接传递给pintool的参数，在`--`之后接需要进行分析的程序以及它的参数。
@@ -43,7 +43,7 @@ pin [OPTION] [-t <tool> [<toolargs>]] -- <command line>
 
 ### 最基础的例子：程序计数
 我们可以看一下`inscount0.cpp`这个程序的内容
-```
+```c++
 #include <iostream>
 #include <fstream>
 #include "pin.H"
@@ -150,7 +150,7 @@ INS_IsRet (INS ins)                  # Returns: true if ins is a Return instruct
 * [nop](https://zh.wikipedia.org/wiki/NOP)<br>
 * [branch](https://en.wikipedia.org/wiki/Branch_(computer_science))<br>
 一般看到API的名字就可以明白其作用了，如果有不明白则可以去查API的手册，或者还有种更加直接、具体的方法
-```
+```c++
 if (INS_Opcode(ins) == XED_ICLASS_MOV &&
     INS_IsMemoryRead(ins) &&
     INS_OperandIsReg(ins, 0) &&
@@ -162,7 +162,7 @@ if (INS_Opcode(ins) == XED_ICLASS_MOV &&
 
 ### 插桩分析代码
 `inscount0`中的分析代码写的非常简略，再之后还有一个例子`itrace`
-```
+```c++
 // This function is called before every instruction is executed
 // and prints the IP
 VOID printip(VOID *ip) { fprintf(trace, "%p\n", ip); }
@@ -188,7 +188,7 @@ VOID Instruction(INS ins, VOID *v)
 
 **内存**<br>
 关于内存数据的获取和写入，可以参考`safecopy`，其中使用到了`PIN_SafeCopy`函数
-```
+```c++
 //=======================================================
 //  Analysis routines
 //=======================================================
@@ -238,7 +238,7 @@ VOID EmulateLoad(INS ins, VOID* v)
 
 ### 更粗粒度的插桩
 有时我们并不需要在指令集的插桩，pin也可以实现基于Basic Block，Routine或Image的插桩函数，以例子中的`malloctrace`来说
-```
+```c++
 ...
 VOID Image(IMG img, VOID *v)
 {
